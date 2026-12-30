@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "targets": [
+    {
+      "name": "tomli",
+      "repo": "hukkin/tomli",
+      "url": "https://github.com/hukkin/tomli.git",
+      "commit_sha": "43a86ade8b795c6ef9b4ec53372a607cd1ed426f",
+      "src_subdir": "src/tomli",
+      "test_subdir": "tests",
+      "license_name": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 0.477,
+      "baseline_summary": "..............s...                               [100%] | 17 passed, 1 skipped, 744 subtests passed in 0.26s",
+      "py_file_count": 4,
+      "description_zh": "PEP 680 标准库 tomllib 的上游 TOML 解析器",
+      "description_en": "Pure-Python TOML parser backing stdlib tomllib (PEP 680)"
+    },
+    {
+      "name": "itsdangerous",
+      "repo": "pallets/itsdangerous",
+      "url": "https://github.com/pallets/itsdangerous.git",
+      "commit_sha": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "src_subdir": "src/itsdangerous",
+      "test_subdir": "tests",
+      "license_name": "BSD-3-Clause",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 0.714,
+      "baseline_summary": "........................................................................ [ 96%] | .........                                                                [100%] | 297 passed in 0.49s",
+      "py_file_count": 8,
+      "description_zh": "Pallets 签名令牌与时间戳序列化安全库",
+      "description_en": "Pallets cryptographic signing and timed-token library"
+    },
+    {
+      "name": "semver",
+      "repo": "python-semver/python-semver",
+      "url": "https://github.com/python-semver/python-semver.git",
+      "commit_sha": "982606660ee2f908084d38e7db6b82398bc4f501",
+      "src_subdir": "src/semver",
+      "test_subdir": "tests",
+      "license_name": "BSD-3-Clause",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 1.026,
+      "baseline_summary": " | -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html | 784 passed, 1 skipped, 33 warnings in 0.79s",
+      "py_file_count": 7,
+      "description_zh": "语义化版本号解析、比较与递增库",
+      "description_en": "Semantic versioning parser, comparator, and bumper"
+    },
+    {
+      "name": "cachetools",
+      "repo": "tkem/cachetools",
+      "url": "https://github.com/tkem/cachetools.git",
+      "commit_sha": "e1d6511a04d61a819c61691965b5bbdc7511418c",
+      "src_subdir": "src/cachetools",
+      "test_subdir": "tests",
+      "license_name": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 0.917,
+      "baseline_summary": "............................................................................................................ [ 70%] | ..................................................................................................................................................                                                               [100%] | 500 passed, 158 subtests passed in 0.67s",
+      "py_file_count": 7,
+      "description_zh": "Extensible memoizing collections 与 LRU/LFU/TTL 缓存库",
+      "description_en": "Extensible memoizing collections and LRU/LFU/TTL caches"
+    },
+    {
+      "name": "jmespath",
+      "repo": "jmespath/jmespath.py",
+      "url": "https://github.com/jmespath/jmespath.py.git",
+      "commit_sha": "2812594e69d43098ef60f81f4efc404c071b0418",
+      "src_subdir": "jmespath",
+      "test_subdir": "tests",
+      "license_name": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 1.034,
+      "baseline_summary": " | -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html | 991 passed, 1 skipped, 16 warnings in 0.80s",
+      "py_file_count": 8,
+      "description_zh": "JSON 查询语言解析器与求值引擎（AWS CLI / botocore 核心依赖）",
+      "description_en": "JSON query language parser and evaluator (AWS CLI / botocore core)"
+    },
+    {
+      "name": "mistune",
+      "repo": "lepture/mistune",
+      "url": "https://github.com/lepture/mistune.git",
+      "commit_sha": "f7ec702edfc1ad5579a76f881238841af266d93c",
+      "src_subdir": "src/mistune",
+      "test_subdir": "tests",
+      "license_name": "BSD-3-Clause",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 4.213,
+      "baseline_summary": "............................................... [ 91%] | ..............................................................................        [100%] | 915 passed, 158 subtests passed in 3.96s",
+      "py_file_count": 37,
+      "description_zh": "纯 Python 高速 Markdown 解析器与渲染器",
+      "description_en": "Fast pure-Python Markdown parser and renderer"
+    },
+    {
+      "name": "boltons",
+      "repo": "mahmoud/boltons",
+      "url": "https://github.com/mahmoud/boltons.git",
+      "commit_sha": "d31d821d56c8f7756af9c30a864077f2e5855321",
+      "src_subdir": "boltons",
+      "test_subdir": "tests",
+      "license_name": "BSD-3-Clause",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pytest_args": [],
+      "baseline_elapsed_s": 8.24,
+      "baseline_summary": "........................................................................ [ 89%] | ...................................................................      [100%] | 620 passed, 1 skipped, 22 subtests passed in 7.98s",
+      "py_file_count": 29,
+      "description_zh": "纯 Python 标准库补全工具集（250+ 实用函数与数据结构）",
+      "description_en": "Pure-Python stdlib-style utility library"
+    }
+  ],
+  "screened_out": [
+    {
+      "name": "tabulate",
+      "repo": "astanin/python-tabulate",
+      "ok": false,
+      "elapsed_s": 2.731,
+      "reason": "FAILED test/test_textwrapper.py::test_wrap_osc0_does_not_block_wrapping - Ass... | FAILED test/test_textwrapper.py::test_wrap_unterminated_osc8_does_not_block_wrapping | 2 failed, 450 passed, 66 skipped in 2.51s"
+    },
+    {
+      "name": "croniter",
+      "repo": "kiorky/croniter",
+      "ok": false,
+      "elapsed_s": 0.546,
+      "reason": "ERROR src/croniter/tests/test_croniter_range.py | !!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!! | 2 errors in 0.32s"
+    },
+    {
+      "name": "slugify",
+      "repo": "un33k/python-slugify",
+      "ok": false,
+      "elapsed_s": null,
+      "reason": "missing src or tests directory"
+    }
+  ]
+}
