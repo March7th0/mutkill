@@ -196,6 +196,7 @@ def _find_op_token_span(
 def _is_annotation_subtree(tree: ast.AST) -> set[int]:
     """Return node ids belonging to type annotations / defaults we should skip mutating."""
 
+    type_alias_cls = getattr(ast, "TypeAlias", None)
     skip: set[int] = set()
 
     def mark(n: ast.AST | None) -> None:
@@ -219,7 +220,7 @@ def _is_annotation_subtree(tree: ast.AST) -> set[int]:
                 mark(d)
         elif isinstance(node, ast.AnnAssign):
             mark(node.annotation)
-        elif isinstance(node, ast.TypeAlias):
+        elif type_alias_cls is not None and isinstance(node, type_alias_cls):
             mark(node.value)
         elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
             # Skip mutating exception message string literals.
