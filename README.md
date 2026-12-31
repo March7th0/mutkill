@@ -31,7 +31,8 @@
 - **Gate-3 等价声明审查**：分臂合计 `54` 次 `EQUIVALENT` 声明（其中虚假等价 `3+2+6+6=17` 次），去重后对应 **27** 个唯一变异体；其中 **13 / 27（48.1%）** 被其他组的真实击杀测试机械证伪为「偷懒假等价」；其余 **14** 个经 `Hypothesis` 差分检查（80 examples/mutant）均未在黑盒预算内触发反例（**0** 个 refutation，如实保留边界）。
 - **AST 反作弊门禁**共在 **30 / 600 个试次**中触发拦截（`5 + 5 + 9 + 11 = 30`；按拦截草稿事件累计 **34 次**：`5 + 5 + 11 + 13`）。
 
-> 离线双语交互式报告（默认简体中文，支持 `中文 / English` 切换，含 Cost-vs-Kill 帕累托散点图、分仓库柱状图、精选 Diff + 真实击杀测试浏览器、Fisher 显著性表与 Gate-3 审计明细）：[`benchmark/results/report.html`](benchmark/results/report.html)
+> **🌐 在线交互报告（GitHub Pages）**：[https://march7th0.github.io/mutkill/](https://march7th0.github.io/mutkill/)（默认简体中文，支持 `中文 / English` 切换，含 Cost-vs-Kill 帕累托散点图、分仓库柱状图、精选 Diff + 真实击杀测试浏览器、Fisher 显著性表与 Gate-3 审计明细）
+> 离线本地副本：[`benchmark/results/report.html`](benchmark/results/report.html)（克隆后双击打开；GitHub 网页直接点击仅显示源码） · 机器核验原始数据：[`benchmark/results/results.json`](benchmark/results/results.json)
 
 ---
 

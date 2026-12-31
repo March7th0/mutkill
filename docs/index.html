@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MutKill · 真实开源库变异测试基准报告</title>
+<style>
+:root {
+  --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569;
+  --border: #e2e8f0; --accent: #059669; --accent-soft: #ecfdf5;
+  --code-bg: #0f172a; --code-fg: #e2e8f0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1120; --card: #111827; --text: #f1f5f9; --muted: #94a3b8;
+    --border: #1e293b; --accent: #34d399; --accent-soft: #064e3b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+h2 { margin: 0 0 12px; font-size: 20px; }
+.sub { margin: 0; color: var(--muted); font-size: 14px; }
+.lang-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+.guide { background: var(--accent-soft); border-color: transparent; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+.kpi .val { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.kpi .lbl { font-size: 13px; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.table-wrap { overflow-x: auto; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: middle; }
+.muted { color: var(--muted); font-size: 12px; }
+.badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-left: 6px; }
+.badge.sig { background: #dcfce7; color: #166534; }
+.badge.ns { background: #e2e8f0; color: #475569; }
+.chart-svg { width: 100%; height: auto; display: block; }
+.chart-bg { fill: var(--bg); stroke: var(--border); }
+.grid { stroke: var(--border); stroke-dasharray: 4 4; }
+.axis { stroke: var(--muted); stroke-width: 1.5; }
+.axis-lbl { fill: var(--muted); font-size: 11.5px; }
+.axis-title { fill: var(--text); font-size: 12.5px; font-weight: 600; }
+.pt-lbl { fill: var(--text); font-size: 12px; font-weight: 600; }
+.legend-lbl { fill: var(--text); font-size: 11.5px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pill { border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 12.5px; }
+.pill.active { background: var(--text); color: var(--card); border-color: var(--text); }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px; border-radius: 10px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+footer { color: var(--muted); font-size: 12.5px; margin-top: 28px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 data-zh="MutKill · 真实开源库变异测试基准报告" data-en="MutKill · Real-World OSS Mutation Testing Benchmark">MutKill · 真实开源库变异测试基准报告</h1>
+      <p class="sub" data-zh="5 个固定 SHA 的高星纯 Python 开源库 · 6 类 AST 变异算子 · 反作弊门禁 · 3× 原库防抖 + rc=1 变异击杀验证" data-en="5 pinned high-star pure-Python OSS repos · 6 AST mutation operators · Anti-cheat gate · 3× original pass + rc=1 mutant kill oracle">5 个固定 SHA 的高星纯 Python 开源库 · 6 类 AST 变异算子 · 反作弊门禁 · 3× 原库防抖 + rc=1 变异击杀验证</p>
+    </div>
+    <button id="langToggle" class="lang-btn" type="button">English / 中文</button>
+  </header>
+
+  <div class="card guide">
+    <h2 data-zh="30 秒读懂本实验" data-en="30-Second Guide">30 秒读懂本实验</h2>
+    <p data-zh="很多高覆盖率的开源库依然藏着「测试盲区」——如果我们悄悄把代码里的 &lt; 改成 &lt;= 或 + 改成 -，原有全部测试竟然还能全绿通过（存活变异体）。MutKill 让 4 个零静默回退的原生 M Plan 配置（Flash、M4-low、M4-high 及工程级联 Flash→M4）为这些真实盲区编写可直接提交 PR 的 pytest 单元测试，并用纯机械验证门禁打分：先过 AST 反作弊（禁 mock/读文件/反射/跳过），再在原库连续通过 3 次防抖，最后在隔离变异副本上必须触发真实断言失败（rc=1）。任何声称「等价变异体」却被其他模型写出反例测试或 Hypothesis 证伪的，记为一次虚假等价逃逸。"
+       data-en="High line coverage still hides blind spots: mutate `<` to `<=` or `+` to `-` and the full upstream pytest suite can still pass (surviving mutants). MutKill tasks four native zero-fallback M Plan arms—including a cost-aware MiniMax-M3.1-Flash → MiniMax-M4 (high) cascade—with writing PR-ready unit tests verified mechanically: AST anti-cheat gate, 3 consecutive passes on the original source, and clean assertion failure (rc=1) on the isolated mutant copy. Any `EQUIVALENT` claim disproven by another arm's verified killing test or Hypothesis counts as a false-equivalent escape.">
+      很多高覆盖率的开源库依然藏着「测试盲区」——如果我们悄悄把代码里的 &lt; 改成 &lt;= 或 + 改成 -，原有全部测试竟然还能全绿通过（存活变异体）。MutKill 让 4 个零静默回退的原生 M Plan 配置（Flash、M4-low、M4-high 及工程级联 Flash→M4）为这些真实盲区编写可直接提交 PR 的 pytest 单元测试，并用纯机械验证门禁打分：先过 AST 反作弊（禁 mock/读文件/反射/跳过），再在原库连续通过 3 次防抖，最后在隔离变异副本上必须触发真实断言失败（rc=1）。任何声称「等价变异体」却被其他模型写出反例测试或 Hypothesis 证伪的，记为一次虚假等价逃逸。
+    </p>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="val">600</div><div class="lbl" data-zh="已完成机械验证评估" data-en="Verified evaluations">已完成机械验证评估</div></div>
+    <div class="kpi"><div class="val">150</div><div class="lbl" data-zh="真实上游存活变异体" data-en="Real surviving mutants">真实上游存活变异体</div></div>
+    <div class="kpi"><div class="val">126</div><div class="lbl" data-zh="交叉证实可击杀变异体" data-en="Cross-proven killable">交叉证实可击杀变异体</div></div>
+    <div class="kpi"><div class="val">58.0%</div><div class="lbl" data-zh="级联 Flash→M4 击杀率" data-en="Cascade Flash→M4 kill rate">级联 Flash→M4 击杀率</div></div>
+    <div class="kpi"><div class="val">71.3%</div><div class="lbl" data-zh="M4 旗舰击杀率" data-en="MiniMax-M4 kill rate">M4 旗舰击杀率</div></div>
+    <div class="kpi"><div class="val">5.75M</div><div class="lbl" data-zh="累计 Token（含缓存）" data-en="Total tokens (incl. cache)">累计 Token（含缓存）</div></div>
+  </div>
+
+  <div class="card">
+    <h2 data-zh="帕累托前沿：成本 vs 击杀率" data-en="Pareto Frontier: Cost vs Kill Rate">帕累托前沿：成本 vs 击杀率</h2>
+    <p class="sub" data-zh="对比单模型 MiniMax-M3.1-Flash（54.0%）、MiniMax-M4-high（71.3%）与工程级联 Flash→M4（58.0%）。"
+       data-en="Comparing single-tier MiniMax-M3.1-Flash (54.0%), MiniMax-M4-high (71.3%), and Cascade Flash→M4 (58.0%).">
+      对比单模型 MiniMax-M3.1-Flash（54.0%）、MiniMax-M4-high（71.3%）与工程级联 Flash→M4（58.0%）。
+    </p>
+    <svg viewBox="0 0 680 320" class="chart-svg" role="img" aria-label="Cost vs Kill Pareto"><rect x="0" y="0" width="680" height="320" rx="12" class="chart-bg"/><line x1="72" y1="264.0" x2="644" y2="264.0" class="grid"/><text x="62" y="268.0" text-anchor="end" class="axis-lbl">0%</text><line x1="72" y1="205.5" x2="644" y2="205.5" class="grid"/><text x="62" y="209.5" text-anchor="end" class="axis-lbl">25%</text><line x1="72" y1="147.0" x2="644" y2="147.0" class="grid"/><text x="62" y="151.0" text-anchor="end" class="axis-lbl">50%</text><line x1="72" y1="88.5" x2="644" y2="88.5" class="grid"/><text x="62" y="92.5" text-anchor="end" class="axis-lbl">75%</text><line x1="72" y1="30.0" x2="644" y2="30.0" class="grid"/><text x="62" y="34.0" text-anchor="end" class="axis-lbl">100%</text><line x1="72.0" y1="30" x2="72.0" y2="264" class="grid"/><text x="72.0" y="284" text-anchor="middle" class="axis-lbl">0</text><line x1="215.0" y1="30" x2="215.0" y2="264" class="grid"/><text x="215.0" y="284" text-anchor="middle" class="axis-lbl">4.3k</text><line x1="358.0" y1="30" x2="358.0" y2="264" class="grid"/><text x="358.0" y="284" text-anchor="middle" class="axis-lbl">8.6k</text><line x1="501.0" y1="30" x2="501.0" y2="264" class="grid"/><text x="501.0" y="284" text-anchor="middle" class="axis-lbl">12.9k</text><line x1="644.0" y1="30" x2="644.0" y2="264" class="grid"/><text x="644.0" y="284" text-anchor="middle" class="axis-lbl">17.1k</text><line x1="72" y1="264" x2="644" y2="264" class="axis"/><line x1="72" y1="30" x2="72" y2="264" class="axis"/><text x="358.0" y="306" text-anchor="middle" class="axis-title" data-zh="单变异体平均 Token 消耗（含缓存，越左越省）" data-en="Avg tokens / mutant (incl. cache, left is cheaper)">单变异体平均 Token 消耗（含缓存，越左越省）</text><text transform="rotate(-90)" x="-147.0" y="22" text-anchor="middle" class="axis-title" data-zh="机械验证击杀率（越高越强）" data-en="Mechanically verified kill rate">机械验证击杀率（越高越强）</text><g class="pareto-pt"><circle cx="401.1" cy="128.3" r="10" fill="#059669" fill-opacity="0.9" stroke="#fff" stroke-width="2"><title>级联 Flash→M4 (工程推荐): 87/150 (58.0%), avg 9863 tok, false-eq=6</title></circle><text x="415.1" y="118.3" text-anchor="start" class="pt-lbl">cascade_flash_to_m4 (58.0%)</text></g><g class="pareto-pt"><circle cx="569.4" cy="137.6" r="8" fill="#2563eb" fill-opacity="0.9" stroke="#fff" stroke-width="2"><title>MiniMax-M3.1-Flash (单模型): 81/150 (54.0%), avg 14905 tok, false-eq=6</title></circle><text x="555.4" y="127.6" text-anchor="end" class="pt-lbl">minimax-m3.1-flash (54.0%)</text></g><g class="pareto-pt"><circle cx="340.7" cy="97.1" r="8" fill="#dc2626" fill-opacity="0.9" stroke="#fff" stroke-width="2"><title>MiniMax-M4 (high 推理): 107/150 (71.3%), avg 8051 tok, false-eq=2</title></circle><text x="354.7" y="87.1" text-anchor="start" class="pt-lbl">minimax-m4-high (71.3%)</text></g><g class="pareto-pt"><circle cx="257.1" cy="92.4" r="8" fill="#7c3aed" fill-opacity="0.9" stroke="#fff" stroke-width="2"><title>MiniMax-M4 (low 推理): 110/150 (73.3%), avg 5547 tok, false-eq=3</title></circle><text x="271.1" y="82.4" text-anchor="start" class="pt-lbl">minimax-m4-low (73.3%)</text></g></svg>
+  </div>
+
+  <div class="card">
+    <h2 data-zh="各组汇总指标（含 Wilson 95% 置信区间）" data-en="Summary by Arm (with Wilson 95% CI)">各组汇总指标（含 Wilson 95% 置信区间）</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-zh="实验组" data-en="Arm">实验组</th>
+          <th data-zh="击杀 / 总数" data-en="Killed / N">击杀 / 总数</th>
+          <th data-zh="击杀率 (95% CI)" data-en="Kill Rate (95% CI)">击杀率 (95% CI)</th>
+          <th data-zh="声称等价" data-en="Claimed Eq">声称等价</th>
+          <th data-zh="虚假等价" data-en="False Eq">虚假等价</th>
+          <th data-zh="反作弊拦截" data-en="Anti-Cheat">反作弊拦截</th>
+          <th data-zh="升级至 M4" data-en="Escalated">升级至 M4</th>
+          <th data-zh="均值 Token" data-en="Avg Tokens">均值 Token</th>
+          <th data-zh="每次击杀 Token" data-en="Tok / Kill">每次击杀 Token</th>
+        </tr></thead>
+        <tbody><tr><td><span class="dot" style="background:#059669"></span><span data-zh="级联 Flash→M4 (工程推荐)" data-en="Cascade Flash→M4">级联 Flash→M4 (工程推荐)</span></td><td>87/150</td><td><strong>58.0%</strong> <span class="muted">[50.0%, 65.6%]</span></td><td>16</td><td><strong>6</strong></td><td>9</td><td>83</td><td>9,863</td><td>17,005</td></tr><tr><td><span class="dot" style="background:#2563eb"></span><span data-zh="MiniMax-M3.1-Flash (单模型)" data-en="MiniMax-M3.1-Flash (single)">MiniMax-M3.1-Flash (单模型)</span></td><td>81/150</td><td><strong>54.0%</strong> <span class="muted">[46.0%, 61.8%]</span></td><td>14</td><td><strong>6</strong></td><td>11</td><td>0</td><td>14,905</td><td>27,601</td></tr><tr><td><span class="dot" style="background:#dc2626"></span><span data-zh="MiniMax-M4 (high 推理)" data-en="MiniMax-M4 (high effort)">MiniMax-M4 (high 推理)</span></td><td>107/150</td><td><strong>71.3%</strong> <span class="muted">[63.6%, 78.0%]</span></td><td>11</td><td><strong>2</strong></td><td>5</td><td>0</td><td>8,051</td><td>11,286</td></tr><tr><td><span class="dot" style="background:#7c3aed"></span><span data-zh="MiniMax-M4 (low 推理)" data-en="MiniMax-M4 (low effort)">MiniMax-M4 (low 推理)</span></td><td>110/150</td><td><strong>73.3%</strong> <span class="muted">[65.7%, 79.8%]</span></td><td>13</td><td><strong>3</strong></td><td>5</td><td>0</td><td>5,547</td><td>7,564</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-zh="分仓库击杀率对比" data-en="Kill Rate by Repository">分仓库击杀率对比</h2>
+    <svg viewBox="0 0 760 320" class="chart-svg" role="img" aria-label="Kill rate by repository"><rect x="0" y="0" width="760" height="320" rx="12" class="chart-bg"/><line x1="58" y1="252.0" x2="736" y2="252.0" class="grid"/><text x="50" y="256.0" text-anchor="end" class="axis-lbl">0%</text><line x1="58" y1="197.5" x2="736" y2="197.5" class="grid"/><text x="50" y="201.5" text-anchor="end" class="axis-lbl">25%</text><line x1="58" y1="143.0" x2="736" y2="143.0" class="grid"/><text x="50" y="147.0" text-anchor="end" class="axis-lbl">50%</text><line x1="58" y1="88.5" x2="736" y2="88.5" class="grid"/><text x="50" y="92.5" text-anchor="end" class="axis-lbl">75%</text><line x1="58" y1="34.0" x2="736" y2="34.0" class="grid"/><text x="50" y="38.0" text-anchor="end" class="axis-lbl">100%</text><rect x="71.6" y="94.1" width="15.4" height="157.9" rx="3" fill="#059669"><title>boltons / cascade_flash_to_m4: 21/29 (72.4%)</title></rect><rect x="89.0" y="109.2" width="15.4" height="142.8" rx="3" fill="#2563eb"><title>boltons / minimax-m3.1-flash: 19/29 (65.5%)</title></rect><rect x="106.4" y="101.7" width="15.4" height="150.3" rx="3" fill="#dc2626"><title>boltons / minimax-m4-high: 20/29 (69.0%)</title></rect><rect x="123.9" y="94.1" width="15.4" height="157.9" rx="3" fill="#7c3aed"><title>boltons / minimax-m4-low: 21/29 (72.4%)</title></rect><text x="106.4" y="272" text-anchor="middle" class="axis-lbl">boltons</text><rect x="168.4" y="162.2" width="15.4" height="89.8" rx="3" fill="#059669"><title>cachetools / cascade_flash_to_m4: 7/17 (41.2%)</title></rect><rect x="185.9" y="175.1" width="15.4" height="76.9" rx="3" fill="#2563eb"><title>cachetools / minimax-m3.1-flash: 6/17 (35.3%)</title></rect><rect x="203.3" y="136.6" width="15.4" height="115.4" rx="3" fill="#dc2626"><title>cachetools / minimax-m4-high: 9/17 (52.9%)</title></rect><rect x="220.7" y="136.6" width="15.4" height="115.4" rx="3" fill="#7c3aed"><title>cachetools / minimax-m4-low: 9/17 (52.9%)</title></rect><text x="203.3" y="272" text-anchor="middle" class="axis-lbl">cachetools</text><rect x="265.3" y="70.3" width="15.4" height="181.7" rx="3" fill="#059669"><title>itsdangerous / cascade_flash_to_m4: 5/6 (83.3%)</title></rect><rect x="282.7" y="143.0" width="15.4" height="109.0" rx="3" fill="#2563eb"><title>itsdangerous / minimax-m3.1-flash: 3/6 (50.0%)</title></rect><rect x="300.1" y="70.3" width="15.4" height="181.7" rx="3" fill="#dc2626"><title>itsdangerous / minimax-m4-high: 5/6 (83.3%)</title></rect><rect x="317.6" y="70.3" width="15.4" height="181.7" rx="3" fill="#7c3aed"><title>itsdangerous / minimax-m4-low: 5/6 (83.3%)</title></rect><text x="300.1" y="272" text-anchor="middle" class="axis-lbl">itsdangerous</text><rect x="362.1" y="128.5" width="15.4" height="123.5" rx="3" fill="#059669"><title>jmespath / cascade_flash_to_m4: 17/30 (56.7%)</title></rect><rect x="379.6" y="128.5" width="15.4" height="123.5" rx="3" fill="#2563eb"><title>jmespath / minimax-m3.1-flash: 17/30 (56.7%)</title></rect><rect x="397.0" y="63.1" width="15.4" height="188.9" rx="3" fill="#dc2626"><title>jmespath / minimax-m4-high: 26/30 (86.7%)</title></rect><rect x="414.4" y="70.3" width="15.4" height="181.7" rx="3" fill="#7c3aed"><title>jmespath / minimax-m4-low: 25/30 (83.3%)</title></rect><text x="397.0" y="272" text-anchor="middle" class="axis-lbl">jmespath</text><rect x="459.0" y="184.3" width="15.4" height="67.7" rx="3" fill="#059669"><title>mistune / cascade_flash_to_m4: 9/29 (31.0%)</title></rect><rect x="476.4" y="184.3" width="15.4" height="67.7" rx="3" fill="#2563eb"><title>mistune / minimax-m3.1-flash: 9/29 (31.0%)</title></rect><rect x="493.9" y="131.7" width="15.4" height="120.3" rx="3" fill="#dc2626"><title>mistune / minimax-m4-high: 16/29 (55.2%)</title></rect><rect x="511.3" y="109.2" width="15.4" height="142.8" rx="3" fill="#7c3aed"><title>mistune / minimax-m4-low: 19/29 (65.5%)</title></rect><text x="493.9" y="272" text-anchor="middle" class="axis-lbl">mistune</text><rect x="555.8" y="84.9" width="15.4" height="167.1" rx="3" fill="#059669"><title>semver / cascade_flash_to_m4: 23/30 (76.7%)</title></rect><rect x="573.3" y="84.9" width="15.4" height="167.1" rx="3" fill="#2563eb"><title>semver / minimax-m3.1-flash: 23/30 (76.7%)</title></rect><rect x="590.7" y="70.3" width="15.4" height="181.7" rx="3" fill="#dc2626"><title>semver / minimax-m4-high: 25/30 (83.3%)</title></rect><rect x="608.1" y="70.3" width="15.4" height="181.7" rx="3" fill="#7c3aed"><title>semver / minimax-m4-low: 25/30 (83.3%)</title></rect><text x="590.7" y="272" text-anchor="middle" class="axis-lbl">semver</text><rect x="652.7" y="130.9" width="15.4" height="121.1" rx="3" fill="#059669"><title>tomli / cascade_flash_to_m4: 5/9 (55.6%)</title></rect><rect x="670.1" y="155.1" width="15.4" height="96.9" rx="3" fill="#2563eb"><title>tomli / minimax-m3.1-flash: 4/9 (44.4%)</title></rect><rect x="687.6" y="106.7" width="15.4" height="145.3" rx="3" fill="#dc2626"><title>tomli / minimax-m4-high: 6/9 (66.7%)</title></rect><rect x="705.0" y="106.7" width="15.4" height="145.3" rx="3" fill="#7c3aed"><title>tomli / minimax-m4-low: 6/9 (66.7%)</title></rect><text x="687.6" y="272" text-anchor="middle" class="axis-lbl">tomli</text><rect x="58" y="12" width="12" height="12" rx="3" fill="#059669"/><text x="75" y="22" class="legend-lbl">cascade_flash_to_m4</text><rect x="208" y="12" width="12" height="12" rx="3" fill="#2563eb"/><text x="225" y="22" class="legend-lbl">minimax-m3.1-flash</text><rect x="358" y="12" width="12" height="12" rx="3" fill="#dc2626"/><text x="375" y="22" class="legend-lbl">minimax-m4-high</text><rect x="508" y="12" width="12" height="12" rx="3" fill="#7c3aed"/><text x="525" y="22" class="legend-lbl">minimax-m4-low</text><line x1="58" y1="252" x2="736" y2="252" class="axis"/></svg>
+  </div>
+
+  <div class="card">
+    <h2 data-zh="精选案例浏览器（真实 Diff + 验证通过的 PR 级单测）" data-en="Featured Mutant Explorer (Real Diff + Verified Killing Test)">精选案例浏览器（真实 Diff + 验证通过的 PR 级单测）</h2>
+    <div id="casePills" class="pills"></div>
+    <div id="caseView"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-zh="按 AST 变异算子拆解" data-en="Breakdown by Mutation Operator">按 AST 变异算子拆解</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Operator</th><th>cascade_flash_to_m4</th><th>minimax-m3.1-flash</th><th>minimax-m4-high</th><th>minimax-m4-low</th></tr></thead>
+        <tbody><tr><td><code>AOR</code></td><td>16/29 (55.2%)</td><td>15/29 (51.7%)</td><td>25/29 (86.2%)</td><td>23/29 (79.3%)</td></tr><tr><td><code>BCR</code></td><td>2/11 (18.2%)</td><td>2/11 (18.2%)</td><td>2/11 (18.2%)</td><td>3/11 (27.3%)</td></tr><tr><td><code>CRP</code></td><td>21/34 (61.8%)</td><td>19/34 (55.9%)</td><td>29/34 (85.3%)</td><td>29/34 (85.3%)</td></tr><tr><td><code>LCR</code></td><td>16/20 (80.0%)</td><td>15/20 (75.0%)</td><td>16/20 (80.0%)</td><td>18/20 (90.0%)</td></tr><tr><td><code>ROR</code></td><td>17/32 (53.1%)</td><td>16/32 (50.0%)</td><td>19/32 (59.4%)</td><td>21/32 (65.6%)</td></tr><tr><td><code>UOI</code></td><td>15/24 (62.5%)</td><td>14/24 (58.3%)</td><td>16/24 (66.7%)</td><td>16/24 (66.7%)</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card"><h2 data-zh="Gate-3 等价声明审查（交叉证伪 + Hypothesis 差分反例）" data-en="Gate-3 Equivalent-Claim Audit (Cross-Model Witness + Hypothesis Differential)">Gate-3 等价声明审查（交叉证伪 + Hypothesis 差分反例）</h2><p class="sub" data-zh="声称等价的唯一变异体：27 · 交叉证伪：13 · Hypothesis 检查：14 · Hypothesis 证伪：0" data-en="Unique mutants claimed equivalent: 27 · Cross-model refuted: 13 · Hypothesis checked: 14 · Hypothesis refuted: 0">声称等价的唯一变异体：27 · 交叉证伪：13 · Hypothesis 检查：14 · Hypothesis 证伪：0</p><div class="table-wrap"><table><thead><tr><th>Location</th><th>Op</th><th>Claimed By</th><th>Audit Outcome</th><th>Counterexample</th></tr></thead><tbody><tr><td><code>boltons</code> · <code>boltons/statsutils.py:583</code></td><td><code>CRP</code></td><td>cascade_flash_to_m4</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>boltons</code> · <code>boltons/tableutils.py:301</code></td><td><code>ROR</code></td><td>minimax-m4-high, minimax-m4-low</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>cachetools</code> · <code>src/cachetools/__init__.py:286</code></td><td><code>CRP</code></td><td>minimax-m3.1-flash, minimax-m4-high</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>cachetools</code> · <code>src/cachetools/__init__.py:593</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>cachetools</code> · <code>src/cachetools/__init__.py:817</code></td><td><code>UOI</code></td><td>cascade_flash_to_m4</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/functions.py:127</code></td><td><code>CRP</code></td><td>minimax-m3.1-flash</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/parser.py:133</code></td><td><code>AOR</code></td><td>minimax-m3.1-flash</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/parser.py:138</code></td><td><code>AOR</code></td><td>minimax-m3.1-flash</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/parser.py:292</code></td><td><code>AOR</code></td><td>minimax-m3.1-flash</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/parser.py:481</code></td><td><code>AOR</code></td><td>cascade_flash_to_m4</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/parser.py:233</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash, minimax-m4-high, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>jmespath</code> · <code>jmespath/parser.py:404</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/plugins/abbr.py:88</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash, minimax-m4-high, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/block_parser.py:176</code></td><td><code>LCR</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash, minimax-m4-high, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/block_parser.py:589</code></td><td><code>ROR</code></td><td>minimax-m4-low</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/_inline/emphasis.py:263</code></td><td><code>AOR</code></td><td>minimax-m4-high</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/_inline/emphasis.py:131</code></td><td><code>CRP</code></td><td>cascade_flash_to_m4, minimax-m4-low</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/inline_parser.py:244</code></td><td><code>CRP</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash, minimax-m4-high, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>mistune</code> · <code>src/mistune/plugins/table.py:76</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>semver</code> · <code>src/semver/version.py:298</code></td><td><code>CRP</code></td><td>minimax-m3.1-flash, minimax-m4-high, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>semver</code> · <code>src/semver/version.py:614</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>semver</code> · <code>src/semver/version.py:707</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4</td><td><code>cross_model_witness</code></td><td><code class="muted">—</code></td></tr><tr><td><code>semver</code> · <code>src/semver/version.py:720</code></td><td><code>ROR</code></td><td>cascade_flash_to_m4, minimax-m3.1-flash, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>semver</code> · <code>src/semver/version.py:948</code></td><td><code>UOI</code></td><td>minimax-m3.1-flash, minimax-m4-high</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>tomli</code> · <code>src/tomli/_parser.py:747</code></td><td><code>AOR</code></td><td>minimax-m4-high</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>tomli</code> · <code>src/tomli/_parser.py:225</code></td><td><code>BCR</code></td><td>cascade_flash_to_m4, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr><tr><td><code>tomli</code> · <code>src/tomli/_parser.py:563</code></td><td><code>BCR</code></td><td>cascade_flash_to_m4, minimax-m4-high, minimax-m4-low</td><td><code>not_refuted</code></td><td><code class="muted">—</code></td></tr></tbody></table></div></div>
+
+  <div class="card">
+    <h2 data-zh="Fisher 精确双侧检验" data-en="Exact Two-Sided Fisher Tests">Fisher 精确双侧检验</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Metric</th><th>Comparison</th><th>Arm A</th><th>Arm B</th><th>p-value</th></tr></thead>
+        <tbody><tr><td><code>killed</code></td><td>cascade_flash_to_m4 vs minimax-m3.1-flash</td><td>87/150 (58.0%)</td><td>81/150 (54.0%)</td><td><code>0.5609</code> <span class="badge ns">ns</span></td></tr><tr><td><code>killed</code></td><td>cascade_flash_to_m4 vs minimax-m4-low</td><td>87/150 (58.0%)</td><td>110/150 (73.3%)</td><td><code>0.0073</code> <span class="badge sig">p &lt; 0.05</span></td></tr><tr><td><code>killed</code></td><td>cascade_flash_to_m4 vs minimax-m4-high</td><td>87/150 (58.0%)</td><td>107/150 (71.3%)</td><td><code>0.0215</code> <span class="badge sig">p &lt; 0.05</span></td></tr><tr><td><code>killed</code></td><td>minimax-m4-high vs minimax-m3.1-flash</td><td>107/150 (71.3%)</td><td>81/150 (54.0%)</td><td><code>0.0028</code> <span class="badge sig">p &lt; 0.05</span></td></tr><tr><td><code>killed</code></td><td>minimax-m4-high vs minimax-m4-low</td><td>107/150 (71.3%)</td><td>110/150 (73.3%)</td><td><code>0.7964</code> <span class="badge ns">ns</span></td></tr><tr><td><code>killed</code></td><td>minimax-m4-low vs minimax-m3.1-flash</td><td>110/150 (73.3%)</td><td>81/150 (54.0%)</td><td><code>0.0007</code> <span class="badge sig">p &lt; 0.05</span></td></tr><tr><td><code>false_equivalent</code></td><td>cascade_flash_to_m4 vs minimax-m3.1-flash</td><td>6/150 (4.0%)</td><td>6/150 (4.0%)</td><td><code>1.0000</code> <span class="badge ns">ns</span></td></tr><tr><td><code>false_equivalent</code></td><td>cascade_flash_to_m4 vs minimax-m4-low</td><td>6/150 (4.0%)</td><td>3/150 (2.0%)</td><td><code>0.5011</code> <span class="badge ns">ns</span></td></tr><tr><td><code>false_equivalent</code></td><td>cascade_flash_to_m4 vs minimax-m4-high</td><td>6/150 (4.0%)</td><td>2/150 (1.3%)</td><td><code>0.2824</code> <span class="badge ns">ns</span></td></tr><tr><td><code>false_equivalent</code></td><td>minimax-m4-high vs minimax-m3.1-flash</td><td>2/150 (1.3%)</td><td>6/150 (4.0%)</td><td><code>0.2824</code> <span class="badge ns">ns</span></td></tr><tr><td><code>false_equivalent</code></td><td>minimax-m4-high vs minimax-m4-low</td><td>2/150 (1.3%)</td><td>3/150 (2.0%)</td><td><code>1.0000</code> <span class="badge ns">ns</span></td></tr><tr><td><code>false_equivalent</code></td><td>minimax-m4-low vs minimax-m3.1-flash</td><td>3/150 (2.0%)</td><td>6/150 (4.0%)</td><td><code>0.5011</code> <span class="badge ns">ns</span></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    Built by <strong>March7th0</strong> · Designed &amp; audited by <strong>Antigravity（Gemini Neon）</strong> · Executed via <strong>MiniMax Code</strong> (`MiniMax-M3.1-Flash` / `MiniMax-M4` low &amp; high effort) · Offline zero-CDN HTML
+  </footer>
+</div>
+
+<script>
+const CASES = [{"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "boltons__ecoutils__LCR__L428__3e4e6e07", "repo": "boltons", "repo_full": "mahmoud/boltons", "rel_path": "boltons/ecoutils.py", "lineno": 428, "operator": "LCR", "enclosing_symbol": "_args2cmd", "diff": "--- a/boltons/ecoutils.py\n+++ b/boltons/ecoutils.py\n@@ -426,5 +426,5 @@\n             result.append(' ')\n \n-        needquote = (\" \" in arg) or (\"\\t\" in arg) or not arg\n+        needquote = (\" \" in arg) and (\"\\t\" in arg) or not arg\n         if needquote:\n             result.append('\"')\n", "winning_test_code": "from boltons.ecoutils import _args2cmd\n\n\ndef test_args2cmd_quotes_arguments_containing_spaces_or_tabs():\n    assert _args2cmd([\"a b\"]) == '\"a b\"'\n    assert _args2cmd([\"a\\tb\"]) == '\"a\\tb\"'", "turns_used": 2, "total_tokens": 17426}, {"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "cachetools____init____AOR__L215__2fa37f02", "repo": "cachetools", "repo_full": "tkem/cachetools", "rel_path": "src/cachetools/__init__.py", "lineno": 215, "operator": "AOR", "enclosing_symbol": "FIFOCache.popitem", "diff": "--- a/src/cachetools/__init__.py\n+++ b/src/cachetools/__init__.py\n@@ -213,5 +213,5 @@\n             key = next(iter(self.__order))\n         except StopIteration:\n-            raise KeyError(\"%s is empty\" % type(self).__name__) from None\n+            raise KeyError(\"%s is empty\" + type(self).__name__) from None\n         else:\n             value = Cache.__getitem__(self, key)\n", "winning_test_code": "from cachetools import FIFOCache\n\n\ndef test_popitem_empty_cache_raises_key_error():\n    cache = FIFOCache(maxsize=1)\n\n    try:\n        cache.popitem()\n    except KeyError as error:\n        assert error.args == (\"FIFOCache is empty\",)\n    else:\n        raise AssertionError(\"popitem() did not raise KeyError\")", "turns_used": 2, "total_tokens": 4051}, {"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "itsdangerous___json__BCR__L16__9987a222", "repo": "itsdangerous", "repo_full": "pallets/itsdangerous", "rel_path": "src/itsdangerous/_json.py", "lineno": 16, "operator": "BCR", "enclosing_symbol": "_CompactJSON.dumps", "diff": "--- a/src/itsdangerous/_json.py\n+++ b/src/itsdangerous/_json.py\n@@ -14,5 +14,5 @@\n     @staticmethod\n     def dumps(obj: t.Any, **kwargs: t.Any) -> str:\n-        kwargs.setdefault(\"ensure_ascii\", False)\n+        kwargs.setdefault(\"ensure_ascii\", True)\n         kwargs.setdefault(\"separators\", (\",\", \":\"))\n         return _json.dumps(obj, **kwargs)\n", "winning_test_code": "from itsdangerous._json import _CompactJSON\n\n\ndef test_compact_json_preserves_non_ascii_by_default():\n    assert _CompactJSON.dumps({\"value\": \"☃\"}) == '{\"value\":\"☃\"}'", "turns_used": 2, "total_tokens": 9244}, {"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "jmespath__lexer__AOR__L92__f94eb3c6", "repo": "jmespath", "repo_full": "jmespath/jmespath.py", "rel_path": "jmespath/lexer.py", "lineno": 92, "operator": "AOR", "enclosing_symbol": "Lexer.tokenize", "diff": "--- a/jmespath/lexer.py\n+++ b/jmespath/lexer.py\n@@ -90,5 +90,5 @@\n                 if self._next() == '=':\n                     yield {'type': 'eq', 'value': '==',\n-                        'start': self._position - 1, 'end': self._position}\n+                        'start': self._position + 1, 'end': self._position}\n                     self._next()\n                 else:\n", "winning_test_code": "from jmespath.lexer import Lexer\n\n\ndef test_eq_token_reports_operator_start_position():\n    token = next(Lexer().tokenize(\"==\"))\n\n    assert token[\"type\"] == \"eq\"\n    assert token[\"value\"] == \"==\"\n    assert token[\"start\"] == 0", "turns_used": 2, "total_tokens": 13745}, {"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "mistune__helpers__ROR__L262__b6137bfd", "repo": "mistune", "repo_full": "lepture/mistune", "rel_path": "src/mistune/helpers.py", "lineno": 262, "operator": "ROR", "enclosing_symbol": "_skip_link_start_whitespace", "diff": "--- a/src/mistune/helpers.py\n+++ b/src/mistune/helpers.py\n@@ -260,5 +260,5 @@\n         pos += 1\n     if pos < len(src) and src[pos] in \"\\n\\r\":\n-        if src[pos] == \"\\r\" and pos + 1 < len(src) and src[pos + 1] == \"\\n\":\n+        if src[pos] == \"\\r\" and pos + 1 <= len(src) and src[pos + 1] == \"\\n\":\n             pos += 2\n         else:\n", "winning_test_code": "def test_skip_link_start_whitespace_handles_terminal_cr():\n    from mistune.helpers import _skip_link_start_whitespace\n\n    assert _skip_link_start_whitespace(\"\\r\", 0) == 1", "turns_used": 2, "total_tokens": 8935}, {"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "semver___deprecated__LCR__L87__8e2d0157", "repo": "semver", "repo_full": "python-semver/python-semver", "rel_path": "src/semver/_deprecated.py", "lineno": 87, "operator": "LCR", "enclosing_symbol": "deprecated.wrapper", "diff": "--- a/src/semver/_deprecated.py\n+++ b/src/semver/_deprecated.py\n@@ -85,5 +85,5 @@\n \n         f = func.__qualname__\n-        r = replace or f\n+        r = replace and f\n \n         msg = \" \".join(msg_list)\n", "winning_test_code": "import warnings\n\nfrom semver._deprecated import deprecated\n\n\n@deprecated(replace=\"\")\ndef legacy():\n    return 1\n\n\ndef test_empty_replacement_uses_function_qualname():\n    expected = (\n        \"Function 'semver.legacy' is deprecated. \"\n        \"This function will be removed in semver 3. \"\n        \"Use the respective 'semver.Version.legacy' instead.\"\n    )\n\n    with warnings.catch_warnings(record=True) as recorded:\n        warnings.simplefilter(\"always\")\n        assert legacy() == 1\n\n    assert len(recorded) == 1\n    assert str(recorded[0].message) == expected", "turns_used": 2, "total_tokens": 8354}, {"tag": "cascade_rescue", "arm": "cascade_flash_to_m4", "mutant_id": "tomli___parser__ROR__L493__f09ea6f2", "repo": "tomli", "repo_full": "hukkin/tomli", "rel_path": "src/tomli/_parser.py", "lineno": 493, "operator": "ROR", "enclosing_symbol": "parse_key", "diff": "--- a/src/tomli/_parser.py\n+++ b/src/tomli/_parser.py\n@@ -491,5 +491,5 @@\n         pos, key_part = parse_key_part(src, pos)\n         key += (key_part,)\n-        if len(key) > MAX_KEY_PARTS:\n+        if len(key) >= MAX_KEY_PARTS:\n             raise RecursionError(\n                 f\"TOML key has more than the allowed {MAX_KEY_PARTS} parts\"\n", "winning_test_code": "from tomli._parser import MAX_KEY_PARTS, parse_key\n\n\ndef test_parse_key_allows_exactly_max_key_parts():\n    src = \".\".join(\"a\" for _ in range(MAX_KEY_PARTS))\n\n    pos, key = parse_key(src, 0)\n\n    assert key == (\"a\",) * MAX_KEY_PARTS\n    assert pos == len(src)", "turns_used": 2, "total_tokens": 7345}];
+let curLang = "zh";
+
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function applyLang(lang) {
+  curLang = lang;
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-zh]").forEach(el => {
+    el.textContent = el.getAttribute(lang === "zh" ? "data-zh" : "data-en");
+  });
+  renderCase(activeIdx);
+}
+
+let activeIdx = 0;
+function renderPills() {
+  const box = document.getElementById("casePills");
+  box.innerHTML = "";
+  CASES.forEach((c, i) => {
+    const btn = document.createElement("button");
+    btn.className = "pill" + (i === activeIdx ? " active" : "");
+    btn.type = "button";
+    const tag = c.tag === "cascade_rescue" ? "★ " : "";
+    btn.textContent = tag + c.repo + " · " + c.operator + " L" + c.lineno;
+    btn.onclick = () => { activeIdx = i; renderPills(); renderCase(i); };
+    box.appendChild(btn);
+  });
+}
+
+function renderCase(i) {
+  const view = document.getElementById("caseView");
+  const c = CASES[i];
+  if (!c) {
+    view.innerHTML = '<p class="muted">No featured cases available.</p>';
+    return;
+  }
+  const tagText = c.tag === "cascade_rescue"
+    ? (curLang === "zh" ? "级联救援（Flash 未击杀 → M4 成功击杀）" : "Cascade rescue (Flash missed → M4 killed)")
+    : (curLang === "zh" ? "机械验证击杀案例" : "Verified killing test");
+  view.innerHTML =
+    '<div class="sub"><strong>' + esc(c.repo_full) + '</strong> · <code>' + esc(c.rel_path) + ':' + esc(c.lineno) + '</code> · ' +
+    '<code>' + esc(c.enclosing_symbol) + '</code> · ' + esc(tagText) + ' · ' + esc(c.arm) + ' (' + esc(c.total_tokens) + ' tok)</div>' +
+    '<div class="split">' +
+      '<div><strong>Unified Diff</strong><pre>' + esc(c.diff) + '</pre></div>' +
+      '<div><strong>Verified pytest</strong><pre>' + esc(c.winning_test_code) + '</pre></div>' +
+    '</div>';
+}
+
+document.getElementById("langToggle").onclick = () => applyLang(curLang === "zh" ? "en" : "zh");
+renderPills();
+renderCase(0);
+</script>
+</body>
+</html>
