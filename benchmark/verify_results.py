@@ -27,9 +27,12 @@ def main() -> int:
 
     bundle = json.loads(args.results.read_text(encoding="utf-8"))
     trials = list(bundle.get("trials", []))
-    if len(trials) < args.expected_min:
+    if int(bundle.get("error_count", -1)) != 0 or list(bundle.get("errors") or []):
+        print("ERROR: non-zero error_count or non-empty errors list", file=sys.stderr)
+        return 1
+    if len(trials) != args.expected_min or int(bundle.get("completed_trials", -1)) != len(trials):
         print(
-            f"ERROR: expected >= {args.expected_min} trials, got {len(trials)}",
+            f"ERROR: expected exact {args.expected_min} trials, got {len(trials)}",
             file=sys.stderr,
         )
         return 1
@@ -86,6 +89,9 @@ def main() -> int:
             return 1
         if t.get("killed") and t.get("final_oracle_status") != "killed":
             print(f"ERROR: inconsistent oracle status in {tid}", file=sys.stderr)
+            return 1
+        if not t.get("killed") and t.get("final_oracle_status") == "killed":
+            print(f"ERROR: unkilled trial marked killed in {tid}", file=sys.stderr)
             return 1
 
     recomputed = compute_summary(trials)

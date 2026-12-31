@@ -253,9 +253,9 @@ class McodeExecRunner:
                 f"silent model fallback rejected: requested={requested_model}, "
                 f"actual={actual_model}, replacement={replacement!r}"
             )
-        if actual_model and actual_model != requested_model:
+        if not actual_model or actual_model != requested_model:
             raise RuntimeError(
-                f"silent model fallback rejected: requested={requested_model}, "
+                f"silent model fallback rejected (missing or mismatched): requested={requested_model}, "
                 f"actual={actual_model}"
             )
 

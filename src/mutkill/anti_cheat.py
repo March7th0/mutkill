@@ -10,12 +10,17 @@ __all__ = ["AntiCheatResult", "check_test_code"]
 _FORBIDDEN_IMPORTS: frozenset[str] = frozenset(
     {
         "ast",
+        "builtins",
+        "codecs",
         "ctypes",
         "http",
         "importlib",
         "inspect",
+        "io",
         "mock",
         "pathlib",
+        "pkgutil",
+        "runpy",
         "shutil",
         "socket",
         "subprocess",
