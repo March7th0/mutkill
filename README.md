@@ -14,7 +14,7 @@
 2. **Gate 2 · 隔离执行 Oracle**（原库连续通过 **3/3** 次防抖 + 隔离变异副本触发真实断言失败 **`rc=1`**）
 3. **Gate 3 · 等价声明审查**（任何 `EQUIVALENT` 声明先做交叉模型反例证伪，再用 `Hypothesis` 差分检查复核）
 
-### 核心发现（600/600 次评估，累计 `5,754,900` tokens，0 错误，0 静默回退）
+### 核心发现（600/600 次评估，累计 `5,754,900` tokens，0 次基础设施/回退错误，0 静默回退）
 
 | 实验组 | 击杀 / 总数 | 击杀率 (Wilson 95% CI) | 声称等价 | 虚假等价 | 反作弊拦截 | 升级至 M4 | 均值 Token | 每次击杀 Token |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,12 +23,12 @@
 | `cascade_flash_to_m4` (Flash → M4-high) | 87 / 150 | 58.0% `[50.0%, 65.6%]` | 16 | 6 | 9 | 83 | 9,863 | 17,005 |
 | `minimax-m3.1-flash` (`thinking`) | 81 / 150 | 54.0% `[46.0%, 61.8%]` | 14 | 6 | 11 | 0 | 14,905 | 27,601 |
 
-- **反直觉帕累托冠军：`MiniMax-M4 --effort low` 全面碾压其他三组**
+- **反直觉帕累托冠军：`MiniMax-M4 --effort low` 整体综合最优（击杀率持平 `M4-high` 且显著省 Token）**
   - 相比 `MiniMax-M3.1-Flash`（thinking 变体）：**+19.3 个百分点**（`73.3%` vs `54.0%`，Fisher 精确双侧检验 **`p = 7.405e-04`**），每次击杀 Token 消耗仅为对方的 **1 / 3.65**（`7,564` vs `27,601`）。
-  - 相比 `MiniMax-M4 --effort high`：击杀率统计持平（`73.3%` vs `71.3%`，`p = 0.7964`），但平均 Token 减少 **31.1%**（`5,547` vs `8,051`）。
+  - 相比 `MiniMax-M4 --effort high`：击杀率统计持平（`73.3%` vs `71.3%`，`p = 0.7964`），平均 Token 减少 **31.1%**（`5,547` vs `8,051`）；但 `M4-high` 虚假等价声明略少（`2` vs `3`），且在 `AOR` 算子上更高（`25/29` vs `23/29`）。
   - 相比朴素级联 `cascade_flash_to_m4`（先用 Flash，失败/声称等价再升 M4-high）：直接上 `M4-low` 反而高出 **+15.3 个百分点**（**`p = 7.325e-03`**），且省下 **43.8%** Token——原因在于 `M3.1-Flash` 首轮思考开销过大、误判 `EQUIVALENT` 更多，且触发了 `2.2×` 的反作弊拦截（`11` vs `5`）。
-- **126 / 150** 个上游全绿测试漏掉的变异体被**交叉证实可击杀**。
-- **Gate-3 等价声明审查**：共 **27** 个唯一变异体被至少一组声称为 `EQUIVALENT`，其中 **13 / 27（48.1%）** 被其他组的真实击杀测试机械证伪为「偷懒假等价」；其余 **14** 个经 `Hypothesis` 差分检查（80 examples/mutant）均未在黑盒预算内触发反例（**0** 个 refutation，如实保留边界）。
+- **126 / 150** 个上游全绿测试漏掉的变异体被**至少一组成功击杀**（其中 **105 / 150** 被 **≥2 组**独立击杀）；余下 **24** 个未被任何组击杀（**14** 个至少被一组声称 `EQUIVALENT`，**10** 个未声称等价、仅未击杀）。
+- **Gate-3 等价声明审查**：分臂合计 `54` 次 `EQUIVALENT` 声明（其中虚假等价 `3+2+6+6=17` 次），去重后对应 **27** 个唯一变异体；其中 **13 / 27（48.1%）** 被其他组的真实击杀测试机械证伪为「偷懒假等价」；其余 **14** 个经 `Hypothesis` 差分检查（80 examples/mutant）均未在黑盒预算内触发反例（**0** 个 refutation，如实保留边界）。
 - **AST 反作弊门禁**共拦截 **30 次**违规测试草稿（`5 + 5 + 9 + 11`）。
 
 > 离线双语交互式报告（默认简体中文，支持 `中文 / English` 切换，含 Cost-vs-Kill 帕累托散点图、分仓库柱状图、精选 Diff + 真实击杀测试浏览器、Fisher 显著性表与 Gate-3 审计明细）：[`benchmark/results/report.html`](benchmark/results/report.html)
@@ -64,9 +64,10 @@
 
 ## 坦诚的工程边界与方法论说明
 
-1. **零静默回退（Zero-Fallback Provenance）**：试跑期间我们发现 `mcode exec --model minimax/DeepSeek-Flash` 在当前运行时目录中会触发 `runtime_fallback` 被静默替换为 `minimax/MiniMax-M3.1-Flash`（`requested_model_not_in_runtime_catalog`）。因此我们在正式运行前移除了该组，改为 4 个原生零回退配置，并在 `runner.py` 与 `verify_results.py` 中硬性断言 `modelReplacement` 为空且 `turn_actual_models == turn_models`。
-2. **`Hypothesis` 差分检查预算**：Gate-3 对 14 个未被任何模型击杀且被声称 `EQUIVALENT` 的变异体运行了每项 80 examples 的黑盒 `Hypothesis` 差分测试，未产生反例（`0` refuted）；这既可能反映部分真等价分支，也受限于黑盒随机输入难以穿透深层解析器语法状态，因此我们不声称这 14 个已数学证明等价。
-3. **Token 统计口径**：`total_tokens = input_tokens (2,157,521) + output_tokens (3,065,242) + cache_read_tokens (532,137)`，直接取自 `mcode exec` JSON 输出的 camelCase `usage` 字段。
+1. **零静默回退与严格校验（Zero-Fallback Provenance）**：试跑期间我们发现 `mcode exec --model minimax/DeepSeek-Flash` 在当前运行时目录中会触发 `runtime_fallback` 被静默替换为 `minimax/MiniMax-M3.1-Flash`（`requested_model_not_in_runtime_catalog`）。因此我们在正式运行前移除了该组，改为 4 个原生零回退配置，并在 `runner.py` 与 `verify_results.py` 中硬性断言 `modelReplacement` 为空、每轮 `turn_actual_models` 非空且严格等于 `turn_models`、Token 算术逐条精确相等、`(arm, mutant_id)` 网格唯一无重复，并全量比对 `compute_summary(trials) == stored`。
+2. **配对设计、多重比较与聚类说明**：四组均在同一批 150 个变异体上各运行 1 次（`4×150=600`），因此表中双侧 Fisher p 值未计入变异体配对与仓库/算子聚类结构，也未做多重比较校正，仅作探索性参考；Wilson 95% CI 仅刻画变异体抽样不确定性。
+3. **`Hypothesis` 差分检查预算**：Gate-3 对 14 个未被任何模型击杀且被声称 `EQUIVALENT` 的变异体运行了每项 80 examples 的黑盒 `Hypothesis` 差分测试，未产生反例（`0` refuted）；这既可能反映部分真等价分支，也受限于黑盒随机输入难以穿透深层解析器语法状态，因此我们不声称这 14 个已数学证明等价。
+4. **Token 统计口径（非美元成本）**：`total_tokens = input_tokens (2,157,521) + output_tokens (3,065,242) + cache_read_tokens (532,137)`，直接取自 `mcode exec` JSON 输出的 camelCase `usage` 字段，未按缓存读取折扣或模型单价折算实际金额。
 
 ---
 

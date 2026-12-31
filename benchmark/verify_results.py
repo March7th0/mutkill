@@ -35,25 +35,46 @@ def main() -> int:
         return 1
 
     seen_ids: set[str] = set()
+    seen_cells: set[tuple[str, str]] = set()
     for t in trials:
         tid = str(t.get("trial_id", ""))
         if not tid or tid in seen_ids:
             print(f"ERROR: duplicate or empty trial_id: {tid!r}", file=sys.stderr)
             return 1
         seen_ids.add(tid)
+        cell = (str(t.get("arm", "")), str(t.get("mutant_id", "")))
+        if cell in seen_cells or not all(cell):
+            print(f"ERROR: invalid or duplicate (arm, mutant_id) cell {cell!r} in {tid}", file=sys.stderr)
+            return 1
+        seen_cells.add(cell)
         if t.get("status") != "completed":
             print(f"ERROR: non-completed trial: {tid}", file=sys.stderr)
             return 1
-        if int(t.get("total_tokens", 0)) <= 0:
-            print(f"ERROR: zero-token trial: {tid}", file=sys.stderr)
+        tin, tout, tcache, ttot = (
+            t.get("input_tokens"),
+            t.get("output_tokens"),
+            t.get("cache_read_tokens"),
+            t.get("total_tokens"),
+        )
+        if any(type(v) is not int or v < 0 for v in (tin, tout, tcache, ttot)) or ttot <= 0:
+            print(f"ERROR: invalid token types/values in {tid}", file=sys.stderr)
             return 1
-        turn_models = list(t.get("turn_models", []))
-        turn_actual = list(t.get("turn_actual_models", []))
+        if tin + tout + tcache != ttot:
+            print(
+                f"ERROR: token arithmetic mismatch in {tid}: {tin}+{tout}+{tcache}!={ttot}",
+                file=sys.stderr,
+            )
+            return 1
+        turn_models = list(t.get("turn_models") or [])
+        turn_actual = list(t.get("turn_actual_models") or [])
+        if not turn_models or not turn_actual:
+            print(f"ERROR: missing turn model provenance in {tid}", file=sys.stderr)
+            return 1
         for m in turn_models:
             if not str(m).startswith("minimax/") or "custom_provider" in str(m):
                 print(f"ERROR: disallowed model {m!r} in {tid}", file=sys.stderr)
                 return 1
-        if turn_actual and turn_actual != turn_models:
+        if turn_actual != turn_models:
             print(
                 f"ERROR: silent model fallback detected in {tid}: "
                 f"requested={turn_models} actual={turn_actual}",
@@ -69,14 +90,8 @@ def main() -> int:
 
     recomputed = compute_summary(trials)
     stored = bundle.get("summary", {})
-    if recomputed["total_trials"] != stored.get("total_trials"):
-        print("ERROR: summary total_trials mismatch", file=sys.stderr)
-        return 1
-    if recomputed["total_tokens"] != stored.get("total_tokens"):
-        print("ERROR: summary total_tokens mismatch", file=sys.stderr)
-        return 1
-    if recomputed["proven_killable_mutants"] != stored.get("proven_killable_mutants"):
-        print("ERROR: summary proven_killable_mutants mismatch", file=sys.stderr)
+    if recomputed != stored:
+        print("ERROR: full summary mismatch between recomputed and stored bundle", file=sys.stderr)
         return 1
 
     print(
