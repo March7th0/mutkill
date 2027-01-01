@@ -4,9 +4,20 @@
 >
 > Mutation testing triage, AST anti-cheat gate, Gate-3 equivalent-mutant auditing (`cross-model witness` + `Hypothesis`), and PR-grade unit-test synthesis benchmark on **7 pinned high-star pure-Python open-source repositories**.
 
+- **🌐 在线交互报告（GitHub Pages）**：[https://march7th0.github.io/mutkill/](https://march7th0.github.io/mutkill/)（离线零 CDN）
+
 ---
 
-## 30 秒看懂结论 (TL;DR)
+## 30 秒看懂：它是什么、不是什么、有什么用
+
+- **它是什么**：
+  很多开源项目测试覆盖率看着很高，其实藏着盲区——比如你偷偷把代码里的 `<` 改成 `<=`，原有测试照样全绿（这叫**存活变异体**）。**MutKill** 从 7 个知名纯 Python 开源库里自动挖出 **150 个真实测试盲区**，让 4 档 MiniMax 模型共跑 **600 局**写单元测试去“抓虫”，并用反作弊门禁挡掉 `mock` / `skip` 等偷懒写法。
+- **它不是什么**：
+  它**不是**通用 CI 变异测试插件（不替代 `mutmut` / `cosmic-ray`）。
+- **它有什么用**：
+  实测发现了一个很反直觉的省钱结论：**`MiniMax-M4 --effort low` 是帕累托冠军**——击杀率 **`73.3% (110/150)`** 与 `M4-high` (`71.3%`) 打平，但每抓一个虫子的 Token 成本只有 `M3.1-Flash` 的 **1 / 3.65**。
+
+## 详情与核心发现 (TL;DR)
 
 很多高覆盖率的开源库依然藏着「测试盲区」：悄悄把代码里的 `<` 改成 `<=`、`+` 改成 `-`，原有全部测试仍能全绿通过（**存活变异体 / surviving mutant**）。MutKill 从 **7 个固定 commit SHA 的知名纯 Python 开源库**中机械挖掘出 **150 个真实存活变异体**，让 **4 个零静默回退（zero-fallback）的原生 M Plan 配置**编写可直接提 PR 的 `pytest` 单元测试，并通过三道机械门禁打分：
 
